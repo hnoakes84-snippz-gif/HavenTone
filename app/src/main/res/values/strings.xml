@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">HavenTone</string>
+    <string name="tagline_sanctuary">Clarity for every conversation, encrypted by default.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_pulse">Pulse</string>
+    <string name="nav_analyze">Analyze</string>
+    <string name="nav_digest">Coach</string>
+    <string name="nav_vault">Vault</string>
+    <string name="vault_create_title">Create Your Vault Passphrase</string>
+    <string name="vault_unlock_title">Unlock Your Encrypted Vault</string>
+    <string name="analyze_placeholder">Paste a conversation, share from any messaging app, import a chat export, or attach screenshots…</string>
+    <string name="privacy_pledge">Messages are encrypted locally with AES-256-GCM before offline storage or cloud sync.</string>
+</resources>

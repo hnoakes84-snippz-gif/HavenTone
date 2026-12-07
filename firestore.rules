@@ -1,0 +1,267 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isScore(v) {
+      return v is int && v >= 0 && v <= 100;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.planTier in ['FREE', 'PRO_MONTHLY', 'PRO_ANNUAL', 'PLUS_MONTHLY', 'PLUS_ANNUAL'] &&
+             data.dailyAnalysesCount is int && data.dailyAnalysesCount >= 0 && data.dailyAnalysesCount <= 10000 &&
+             data.lastAnalysisDate is string && data.lastAnalysisDate.size() <= 16 &&
+             data.passphraseSalt is string && data.passphraseSalt.size() >= 1 && data.passphraseSalt.size() <= 128 &&
+             data.wrappedDek is string && data.wrappedDek.size() >= 1 && data.wrappedDek.size() <= 512 &&
+             data.wrappedDekIv is string && data.wrappedDekIv.size() >= 1 && data.wrappedDekIv.size() <= 64 &&
+             data.autoScrubRawText is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidThread(data, userId) {
+      return data.userId == userId &&
+             data.encryptedLabel is string && data.encryptedLabel.size() >= 1 && data.encryptedLabel.size() <= 512 &&
+             data.labelIv is string && data.labelIv.size() >= 1 && data.labelIv.size() <= 64 &&
+             data.relationshipType in ['PARTNER', 'FRIEND', 'FAMILY', 'COLLEAGUE'] &&
+             isScore(data.latestHealthScore) &&
+             data.analysisCount is int && data.analysisCount >= 0 && data.analysisCount <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAnalysis(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.threadId) &&
+             data.analyzedDay is string && data.analyzedDay.size() == 10 &&
+             isScore(data.healthScore) &&
+             isScore(data.warmthScore) &&
+             isScore(data.clarityScore) &&
+             isScore(data.tensionScore) &&
+             data.primaryTone is string && data.primaryTone.size() >= 1 && data.primaryTone.size() <= 64 &&
+             data.inputSource in ['PASTE', 'SHARE', 'FILE', 'SCREENSHOT'] &&
+             data.dominantCategories is list && data.dominantCategories.size() <= 10 &&
+             (data.dominantCategories.size() == 0 || data.dominantCategories[0] is string) &&
+             data.encryptedPayload is string && data.encryptedPayload.size() >= 1 && data.encryptedPayload.size() <= 120000 &&
+             data.payloadIv is string && data.payloadIv.size() >= 1 && data.payloadIv.size() <= 64 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDailySummary(data, userId) {
+      return data.userId == userId &&
+             data.dayKey is string && data.dayKey.size() == 10 &&
+             isScore(data.averageScore) &&
+             data.entryCount is int && data.entryCount >= 1 && data.entryCount <= 10000 &&
+             data.encryptedDigest is string && data.encryptedDigest.size() >= 1 && data.encryptedDigest.size() <= 120000 &&
+             data.digestIv is string && data.digestIv.size() >= 1 && data.digestIv.size() <= 64 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCoachingSession(data, userId) {
+      return data.userId == userId &&
+             data.targetPattern is string && data.targetPattern.size() >= 1 && data.targetPattern.size() <= 64 &&
+             data.exerciseType is string && data.exerciseType.size() >= 1 && data.exerciseType.size() <= 64 &&
+             data.completed is bool &&
+             data.encryptedNotes is string && data.encryptedNotes.size() >= 1 && data.encryptedNotes.size() <= 60000 &&
+             data.notesIv is string && data.notesIv.size() >= 1 && data.notesIv.size() <= 64 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // Server-only replay-protection lookup table for verified Play purchase tokens
+    match /purchase_tokens/{tokenHash} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      // Clients may only initialize a profile on the FREE tier.
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().planTier == 'FREE' &&
+                       incoming().keys().hasAll([
+                         'userId', 'planTier', 'dailyAnalysesCount', 'lastAnalysisDate',
+                         'passphraseSalt', 'wrappedDek', 'wrappedDekIv', 'autoScrubRawText',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'planTier', 'dailyAnalysesCount', 'lastAnalysisDate',
+                         'passphraseSalt', 'wrappedDek', 'wrappedDekIv', 'autoScrubRawText',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      // Clients cannot escalate planTier; only backend Admin SDK may modify planTier.
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().planTier == existing().planTier &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['dailyAnalysesCount', 'lastAnalysisDate', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['passphraseSalt', 'wrappedDek', 'wrappedDekIv', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['autoScrubRawText', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Server-verified entitlement ledger: client read-only, written solely via Admin SDK
+      match /entitlements/{entitlementId} {
+        allow get: if isOwner(userId) && isValidId(entitlementId);
+        allow list: if isOwner(userId);
+        allow create, update, delete: if false;
+      }
+
+      match /threads/{threadId} {
+        allow get: if isOwner(userId) && isValidId(threadId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(threadId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'encryptedLabel', 'labelIv', 'relationshipType',
+                           'latestHealthScore', 'analysisCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'encryptedLabel', 'labelIv', 'relationshipType',
+                           'latestHealthScore', 'analysisCount', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidThread(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(threadId) &&
+                         isValidThread(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'encryptedLabel', 'labelIv', 'relationshipType',
+                           'latestHealthScore', 'analysisCount', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(threadId);
+      }
+
+      match /analyses/{analysisId} {
+        allow get: if isOwner(userId) && isValidId(analysisId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(analysisId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'threadId', 'analyzedDay', 'healthScore', 'warmthScore',
+                           'clarityScore', 'tensionScore', 'primaryTone', 'inputSource',
+                           'dominantCategories', 'encryptedPayload', 'payloadIv', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'threadId', 'analyzedDay', 'healthScore', 'warmthScore',
+                           'clarityScore', 'tensionScore', 'primaryTone', 'inputSource',
+                           'dominantCategories', 'encryptedPayload', 'payloadIv', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidAnalysis(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(analysisId) &&
+                         isValidAnalysis(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().threadId == existing().threadId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'encryptedPayload', 'payloadIv', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(analysisId);
+      }
+
+      match /daily_summaries/{dayKey} {
+        allow get: if isOwner(userId) && isValidId(dayKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(dayKey) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dayKey', 'averageScore', 'entryCount',
+                           'encryptedDigest', 'digestIv', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dayKey', 'averageScore', 'entryCount',
+                           'encryptedDigest', 'digestIv', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidDailySummary(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(dayKey) &&
+                         isValidDailySummary(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().dayKey == existing().dayKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'averageScore', 'entryCount', 'encryptedDigest', 'digestIv', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(dayKey);
+      }
+
+      match /coaching_sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'targetPattern', 'exerciseType', 'completed',
+                           'encryptedNotes', 'notesIv', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'targetPattern', 'exerciseType', 'completed',
+                           'encryptedNotes', 'notesIv', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidCoachingSession(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidCoachingSession(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'completed', 'encryptedNotes', 'notesIv', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}

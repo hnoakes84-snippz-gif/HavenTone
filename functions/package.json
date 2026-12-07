@@ -1,0 +1,16 @@
+{
+  "name": "haventone-billing-functions",
+  "description": "Server-side Google Play subscription verification and RTDN entitlement sync for HavenTone.",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.1",
+    "firebase-functions": "^6.1.1",
+    "googleapis": "^144.0.0"
+  }
+}

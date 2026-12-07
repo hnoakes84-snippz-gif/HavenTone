@@ -1,0 +1,6 @@
+{
+  "name": "HavenTone",
+  "description": "Tranquil AI relationship tone analyzer with local AES-256-GCM encryption, real-time sentiment insights, trend charts, daily summaries, and E2EE cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

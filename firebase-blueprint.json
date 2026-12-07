@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user's tier state, quota usage, and wrapped E2EE vault key metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "planTier": { "type": "string", "enum": ["FREE", "PRO_MONTHLY", "PRO_ANNUAL", "PLUS_MONTHLY", "PLUS_ANNUAL"] },
+        "dailyAnalysesCount": { "type": "integer", "description": "Count of analyses run on lastAnalysisDate." },
+        "lastAnalysisDate": { "type": "string", "description": "YYYY-MM-DD date of dailyAnalysesCount." },
+        "passphraseSalt": { "type": "string", "description": "Base64 PBKDF2 salt for vault key derivation." },
+        "wrappedDek": { "type": "string", "description": "Base64 AES-256-GCM encrypted Data Encryption Key." },
+        "wrappedDekIv": { "type": "string", "description": "Base64 IV for wrappedDek." },
+        "autoScrubRawText": { "type": "boolean", "description": "Whether raw message text is omitted from stored encrypted payloads." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp (FieldValue.serverTimestamp())." }
+      },
+      "required": [
+        "userId",
+        "planTier",
+        "dailyAnalysesCount",
+        "lastAnalysisDate",
+        "passphraseSalt",
+        "wrappedDek",
+        "wrappedDekIv",
+        "autoScrubRawText",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EntitlementRecord": {
+      "title": "EntitlementRecord",
+      "description": "Server-verified subscription entitlement ledger written exclusively by Cloud Functions via Google Play Billing Developer API and RTDN.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PRO_MONTHLY", "PRO_ANNUAL", "PLUS_MONTHLY", "PLUS_ANNUAL"] },
+        "status": { "type": "string", "enum": ["FREE", "ACTIVE", "IN_GRACE_PERIOD", "ON_HOLD", "CANCELED", "EXPIRED", "REVOKED"] },
+        "productId": { "type": "string" },
+        "source": { "type": "string", "enum": ["NONE", "GOOGLE_PLAY", "STRIPE_WEB"] },
+        "autoRenewing": { "type": "boolean" },
+        "expiresAtMillis": { "type": "integer" },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "planTier",
+        "status",
+        "productId",
+        "source",
+        "autoRenewing",
+        "expiresAtMillis",
+        "verifiedAt",
+        "updatedAt"
+      ]
+    },
+    "RelationshipThread": {
+      "title": "RelationshipThread",
+      "description": "A relationship thread with E2EE encrypted display label and aggregated health metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "encryptedLabel": { "type": "string" },
+        "labelIv": { "type": "string" },
+        "relationshipType": { "type": "string", "enum": ["PARTNER", "FRIEND", "FAMILY", "COLLEAGUE"] },
+        "latestHealthScore": { "type": "integer" },
+        "analysisCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "encryptedLabel",
+        "labelIv",
+        "relationshipType",
+        "latestHealthScore",
+        "analysisCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalysisRecord": {
+      "title": "AnalysisRecord",
+      "description": "Sentiment metrics and AES-256-GCM encrypted conversation analysis with nuanced pattern quotes and advice.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "threadId": { "type": "string" },
+        "analyzedDay": { "type": "string" },
+        "healthScore": { "type": "integer" },
+        "warmthScore": { "type": "integer" },
+        "clarityScore": { "type": "integer" },
+        "tensionScore": { "type": "integer" },
+        "primaryTone": { "type": "string" },
+        "inputSource": { "type": "string", "enum": ["PASTE", "SHARE", "FILE", "SCREENSHOT"] },
+        "dominantCategories": { "type": "array", "description": "Up to 10 detected communication pattern category identifiers." },
+        "encryptedPayload": { "type": "string" },
+        "payloadIv": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "threadId",
+        "analyzedDay",
+        "healthScore",
+        "warmthScore",
+        "clarityScore",
+        "tensionScore",
+        "primaryTone",
+        "inputSource",
+        "dominantCategories",
+        "encryptedPayload",
+        "payloadIv",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailySummaryRecord": {
+      "title": "DailySummaryRecord",
+      "description": "E2EE encrypted daily relationship summary and communication habit coaching digest.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dayKey": { "type": "string" },
+        "averageScore": { "type": "integer" },
+        "entryCount": { "type": "integer" },
+        "encryptedDigest": { "type": "string" },
+        "digestIv": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "dayKey",
+        "averageScore",
+        "entryCount",
+        "encryptedDigest",
+        "digestIv",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachingSessionRecord": {
+      "title": "CoachingSessionRecord",
+      "description": "Personalized communication coaching exercise and encrypted user practice reflection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetPattern": { "type": "string" },
+        "exerciseType": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "encryptedNotes": { "type": "string" },
+        "notesIv": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "targetPattern",
+        "exerciseType",
+        "completed",
+        "encryptedNotes",
+        "notesIv",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user quota state and E2EE vault key envelope (planTier updates restricted to backend Admin SDK)."
+    },
+    "/users/{userId}/entitlements/{entitlementId}": {
+      "schema": { "$ref": "#/entities/EntitlementRecord" },
+      "description": "Read-only client entitlement ledger written exclusively by backend Google Play purchase verification & RTDN functions."
+    },
+    "/users/{userId}/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/RelationshipThread" },
+      "description": "Owner-isolated relationship threads."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/AnalysisRecord" },
+      "description": "Owner-isolated encrypted conversation analyses and pattern metrics."
+    },
+    "/users/{userId}/daily_summaries/{dayKey}": {
+      "schema": { "$ref": "#/entities/DailySummaryRecord" },
+      "description": "Owner-isolated encrypted daily relationship summaries."
+    },
+    "/users/{userId}/coaching_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CoachingSessionRecord" },
+      "description": "Owner-isolated personalized coaching exercises and practice logs."
+    }
+  }
+}
